@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fitpro-app
+  namespace: fitpro
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: fitpro }
+  template:
+    metadata:
+      labels: { app: fitpro }
+    spec:
+      containers:
+        - name: app
+          image: fitpro:latest          # replace with your registry path
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          env:
+            - { name: NODE_ENV,   value: production }
+            - { name: PGHOST,     value: fitpro-db }
+            - { name: PGPORT,     value: "5432" }
+            - { name: PGDATABASE, value: fitpro }
+            - { name: PGUSER,     value: postgres }
+            - name: PGPASSWORD
+              valueFrom: { secretKeyRef: { name: fitpro-secrets, key: PGPASSWORD } }
+            - name: JWT_ACCESS_SECRET
+              valueFrom: { secretKeyRef: { name: fitpro-secrets, key: JWT_ACCESS_SECRET } }
+            - name: JWT_REFRESH_SECRET
+              valueFrom: { secretKeyRef: { name: fitpro-secrets, key: JWT_REFRESH_SECRET } }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits:   { cpu: 500m, memory: 512Mi }
+          readinessProbe:
+            httpGet: { path: /login, port: 3000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /login, port: 3000 }
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+            readOnlyRootFilesystem: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fitpro-app
+  namespace: fitpro
+spec:
+  selector: { app: fitpro }
+  ports:
+    - port: 80
+      targetPort: 3000
+  type: ClusterIP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fitpro
+  namespace: fitpro
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [fitpro.example.com]
+      secretName: fitpro-tls
+  rules:
+    - host: fitpro.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: fitpro-app
+                port: { number: 80 }

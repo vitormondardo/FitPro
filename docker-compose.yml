@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: fitpro-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB:       ${PGDATABASE:-fitpro}
+      POSTGRES_USER:     ${PGUSER:-postgres}
+      POSTGRES_PASSWORD: ${PGPASSWORD:-changeme}
+    volumes:
+      - fitpro-db-data:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./db/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test:     ["CMD-SHELL", "pg_isready -U ${PGUSER:-postgres} -d ${PGDATABASE:-fitpro}"]
+      interval: 10s
+      timeout:  5s
+      retries:  5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fitpro-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV:           production
+      PGHOST:             db
+      PGPORT:             5432
+      PGDATABASE:         ${PGDATABASE:-fitpro}
+      PGUSER:             ${PGUSER:-postgres}
+      PGPASSWORD:         ${PGPASSWORD:-changeme}
+      JWT_ACCESS_SECRET:  ${JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+    ports:
+      - "3000:3000"
+
+volumes:
+  fitpro-db-data:

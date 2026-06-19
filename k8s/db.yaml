@@ -1,0 +1,49 @@
+# NOTE: For production, prefer a managed PostgreSQL (RDS, Cloud SQL, Neon, Supabase).
+# This manifest is for dev / staging clusters only.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: fitpro-db-pvc
+  namespace: fitpro
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: fitpro-db
+  namespace: fitpro
+spec:
+  serviceName: fitpro-db
+  replicas: 1
+  selector: { matchLabels: { app: fitpro-db } }
+  template:
+    metadata: { labels: { app: fitpro-db } }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_DB,   value: fitpro }
+            - { name: POSTGRES_USER, value: postgres }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: fitpro-secrets, key: PGPASSWORD } }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: fitpro-db-pvc }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fitpro-db
+  namespace: fitpro
+spec:
+  selector: { app: fitpro-db }
+  ports: [{ port: 5432, targetPort: 5432 }]
+  clusterIP: None
