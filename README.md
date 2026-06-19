@@ -1,235 +1,247 @@
 # FitPro
 
-Web application for personal trainers to manage gym students, exercise libraries, and workout programs.
+SaaS platform for Physical Education professionals — manage students, exercise libraries, customized workout programs, and evolution notes.
+
+Built with **Next.js + PostgreSQL + JWT auth**, deployable via **Docker** or **Kubernetes**.
 
 ---
 
-## Overview
+## Highlights
 
-FitPro is a client-side MVP built for Brazilian personal trainers. It lets you register students, build a reusable exercise library, compose customized workout programs, and track each student's evolution over time — all without an account or a server.
-
-All data is persisted in the browser's `localStorage`, so it survives page refreshes and is ready to use instantly.
-
----
-
-## Features
-
-| Module | What it does |
-|---|---|
-| **Dashboard** | Summary of total students, exercises, and workouts; recent students list; quick link to workout builder |
-| **Students (Alunos)** | Register students with name, age, and goal; view individual profiles; track evolution notes |
-| **Exercises (Exercicios)** | Maintain a reusable library of exercises categorized by muscle group |
-| **Workouts (Treinos)** | Build workouts by picking a student, naming the session, and adding exercises with sets and reps |
-
-### Student Profile
-- Personal details: name, age, training goal
-- Evolution notes with date and free text
-- Full workout history with exercise breakdown (sets x reps)
+- **Multi-tenant SaaS** — each trainer has their own isolated data
+- **JWT auth** — short-lived access tokens, rotating refresh tokens, HTTP-only cookies
+- **bcrypt** password hashing (cost 12)
+- **Parameterized SQL** end-to-end — SQL-injection-safe by design
+- **Defense-in-depth** — CSP, HSTS, X-Frame-Options, rate limiting, input validation
+- **Modern UI** — Tailwind 4, polished landing page, sales-ready aesthetic
+- **Production deployments** — multi-stage Dockerfile + Kubernetes manifests
 
 ---
 
 ## Tech Stack
 
-| Layer | Technology |
+| Layer | Choice |
 |---|---|
-| Framework | Next.js (App Router) |
-| UI Library | React 19 |
-| Styling | Tailwind CSS 4 |
-| Language | JavaScript (ES Modules) |
-| State | React hooks (`useState`, custom hooks) |
-| Persistence | Browser `localStorage` |
-| Backend | None — fully client-side |
-
----
-
-## Project Structure
-
-```
-fitPro/
-├── app/
-│   ├── layout.js              # Root layout with sidebar navigation
-│   ├── page.js                # Dashboard
-│   ├── globals.css            # Global Tailwind imports
-│   ├── alunos/
-│   │   ├── page.js            # Students list + add student modal
-│   │   └── [id]/
-│   │       └── page.js        # Individual student profile
-│   ├── exercicios/
-│   │   └── page.js            # Exercise library
-│   └── treinos/
-│       └── page.js            # Workout builder
-├── lib/
-│   ├── useFitProStore.js      # Central state and business logic
-│   └── useLocalStorage.js     # localStorage abstraction hook
-├── jsconfig.json              # Path alias: @/ → ./
-├── next.config.mjs
-├── postcss.config.mjs
-└── package.json
-```
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 18+
-- npm
-
-### Install and run
-
-```bash
-npm install
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
-### Available scripts
-
-| Script | Purpose |
-|---|---|
-| `npm run dev` | Start development server |
-| `npm run build` | Build for production |
-| `npm run start` | Start production server |
-| `npm run lint` | Run ESLint |
+| Framework | Next.js 16 (App Router) |
+| Runtime | Node.js 20 |
+| UI | React 19 + Tailwind CSS 4 |
+| Database | PostgreSQL 13+ (via node-postgres) |
+| Auth | JWT (jsonwebtoken) + bcryptjs |
+| Validation | Zod |
+| Container | Docker (multi-stage, standalone build) |
+| Orchestration | Kubernetes manifests included |
 
 ---
 
 ## Architecture
 
-### State Management
-
-All application state lives in `lib/useFitProStore.js`, a custom React hook consumed by every page. It exposes:
-
-```javascript
-const {
-  students,      // Student[]
-  exercises,     // Exercise[]
-  stats,         // { students, exercises, workouts }
-  isReady,       // boolean — localStorage loaded
-  addStudent,    // ({ name, age, goal }) => void
-  addNote,       // (studentId, { date, text }) => void
-  addExercise,   // ({ name, muscleGroup }) => void
-  addWorkout,    // (studentId, { name, items }) => void
-  getStudentById // (id) => Student | undefined
-} = useFitProStore()
+```
+                ┌──────────────┐
+                │   Browser    │ HTTP-only cookies (access + refresh)
+                └──────┬───────┘
+                       │
+                       ▼
+        ┌────────────────────────────┐
+        │   Next.js App Router       │
+        │  ┌──────────────────────┐  │
+        │  │ middleware.js        │  │  ← route guard + security headers
+        │  │  (/(marketing) → ok) │  │
+        │  │  (/(auth) → ok)      │  │
+        │  │  (/(app)/* → JWT)    │  │
+        │  └──────────┬───────────┘  │
+        │             │              │
+        │     ┌───────▼─────────┐    │
+        │     │  Route Handlers │    │  ← lib/api/response.js
+        │     │  /api/auth/*    │    │  ← validation via Zod
+        │     │  /api/students  │    │
+        │     │  /api/exercises │    │
+        │     │  /api/workouts  │    │
+        │     └───────┬─────────┘    │
+        │             │              │
+        │     ┌───────▼─────────┐    │
+        │     │  Repositories   │    │  ← lib/repositories/*
+        │     │  (parameterized │    │  ← all queries scoped by owner_id
+        │     │   SQL only)     │    │
+        │     └───────┬─────────┘    │
+        └─────────────┼──────────────┘
+                      │
+                      ▼
+              ┌───────────────┐
+              │  PostgreSQL   │  ← users, students, exercises,
+              │   (per-tenant │     workouts, workout_items,
+              │   isolation)  │     student_notes, refresh_tokens
+              └───────────────┘
 ```
 
-### Data Storage
+### Route Groups
 
-Data is stored under two `localStorage` keys:
+| Group | Path | Auth | Description |
+|---|---|---|---|
+| `(marketing)` | `/` | public | Landing page (sales) |
+| `(auth)` | `/login`, `/register` | public | Auth pages |
+| `(app)` | `/dashboard`, `/alunos`, `/exercicios`, `/treinos` | required | Protected dashboard |
+| `api/*` | `/api/...` | varies | JSON endpoints |
 
-| Key | Content |
+### Folder layout
+
+```
+fitPro/
+├── app/
+│   ├── (marketing)/             # public landing
+│   ├── (auth)/                  # login / register
+│   ├── (app)/                   # protected dashboard
+│   │   ├── dashboard/
+│   │   ├── alunos/
+│   │   ├── exercicios/
+│   │   ├── treinos/
+│   │   └── SidebarNav.js
+│   ├── api/
+│   │   ├── auth/{login,register,logout,refresh,me}/route.js
+│   │   ├── students/route.js + [id]/route.js + [id]/notes/route.js
+│   │   ├── exercises/route.js
+│   │   ├── workouts/route.js
+│   │   └── dashboard/route.js
+│   ├── globals.css
+│   └── layout.js
+├── components/ui/               # Button, Input, Card
+├── lib/
+│   ├── auth/{password,jwt,session}.js
+│   ├── api/{response,client,rate-limit}.js
+│   ├── repositories/{users,students,exercises,workouts}.js
+│   ├── validation/schemas.js
+│   └── db.js                    # pg connection pool
+├── db/
+│   ├── schema.sql               # 7 tables + triggers
+│   └── seed.sql
+├── k8s/                         # namespace, app, db, secrets
+├── middleware.js                # security headers + route guard
+├── Dockerfile                   # multi-stage standalone build
+└── docker-compose.yml           # app + postgres
+```
+
+---
+
+## Security
+
+| Concern | Mitigation |
 |---|---|
-| `fitpro:students` | Array of student objects |
-| `fitpro:exercises` | Array of exercise objects |
+| **SQL Injection** | All queries use `$1, $2…` parameterization via `pg` |
+| **Password storage** | bcrypt with cost 12 |
+| **Session theft** | HTTP-only `Secure` `SameSite=Lax` cookies — JS cannot read tokens |
+| **Token replay** | Refresh tokens hashed (SHA-256) in DB, rotated on every refresh; reuse triggers full revoke |
+| **XSS** | CSP header restricts script sources |
+| **Clickjacking** | `X-Frame-Options: DENY` + `frame-ancestors 'none'` in CSP |
+| **MIME sniffing** | `X-Content-Type-Options: nosniff` |
+| **HTTPS downgrade** | HSTS with preload (production only) |
+| **Brute force** | Per-IP rate limiting on login (10/min) and register (5/min) |
+| **Tenant isolation** | Every repository call carries `owner_id` from the JWT; no cross-tenant reads possible |
+| **Mass assignment** | Zod schemas explicitly enumerate allowed fields |
+| **Secrets** | `.env.local` git-ignored; `JWT_*` secrets required in production (`throw` on boot if missing) |
 
-### Data Shapes
+---
 
-**Student**
-```javascript
-{
-  id: "stu-{timestamp}-{hex}",
-  name: string,
-  age: number,
-  goal: string,
-  notes: [{ id, date, text }],
-  workouts: [
-    {
-      id: "workout-{id}",
-      name: string,
-      date: "YYYY-MM-DD",
-      items: [{ exerciseId, name, sets, reps }]
-    }
-  ]
-}
+## Getting Started — Local Development
+
+### 1. Install dependencies
+
+```bash
+npm install
 ```
 
-**Exercise**
-```javascript
-{
-  id: "ex-{timestamp}-{hex}",
-  name: string,
-  muscleGroup: string
-}
+### 2. Configure environment
+
+```bash
+cp .env.example .env.local
+# edit values, especially JWT_ACCESS_SECRET and JWT_REFRESH_SECRET
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 ```
 
-### Data Flow
+### 3. Create the database in PgAdmin 4
 
+- Right-click *Databases* → *Create* → name it `fitpro`
+- Open Query Tool, paste `db/schema.sql`, run
+- (optional) paste `db/seed.sql` to load demo user (`demo@fitpro.app` / `Demo@1234`)
+
+### 4. Run
+
+```bash
+npm run dev
 ```
-Form input
-  → useState (component)
-    → useFitProStore action
-      → useLocalStorage setter
-        → localStorage write
-          → component re-render
+
+Open [http://localhost:3000](http://localhost:3000).
+
+---
+
+## Running with Docker
+
+```bash
+# Generate secrets
+export JWT_ACCESS_SECRET=$(node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))")
+export JWT_REFRESH_SECRET=$(node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))")
+export PGPASSWORD=strong-password
+
+docker compose up --build
+```
+
+This starts:
+- **db** — PostgreSQL 16 (port 5432), auto-runs schema + seed
+- **app** — FitPro Next.js standalone (port 3000), waits for db health
+
+---
+
+## Deploying to Kubernetes
+
+```bash
+kubectl apply -f k8s/namespace.yaml
+kubectl -n fitpro create secret generic fitpro-secrets \
+  --from-literal=PGPASSWORD=… \
+  --from-literal=JWT_ACCESS_SECRET=… \
+  --from-literal=JWT_REFRESH_SECRET=…
+kubectl apply -f k8s/db.yaml          # dev cluster only — use managed PG in prod
+kubectl apply -f k8s/app.yaml
+```
+
+The Deployment runs as non-root, drops all capabilities, and includes liveness/readiness probes.
+
+---
+
+## API Reference
+
+| Method | Path | Auth | Body |
+|---|---|---|---|
+| POST | `/api/auth/register` | — | `{ fullName, email, password, cref? }` |
+| POST | `/api/auth/login` | — | `{ email, password }` |
+| POST | `/api/auth/logout` | — | — |
+| POST | `/api/auth/refresh` | refresh cookie | — |
+| GET  | `/api/auth/me` | ✓ | — |
+| GET  | `/api/dashboard` | ✓ | — |
+| GET / POST | `/api/students` | ✓ | `{ name, age, goal, phone?, email? }` |
+| GET / DELETE | `/api/students/[id]` | ✓ | — |
+| POST | `/api/students/[id]/notes` | ✓ | `{ date, text }` |
+| GET / POST | `/api/exercises` | ✓ | `{ name, muscleGroup, description? }` |
+| POST | `/api/workouts` | ✓ | `{ studentId, name, date?, notes?, items[] }` |
+
+All responses: `{ data: ... }` on success, `{ error: { message, details? } }` on failure.
+
+---
+
+## Scripts
+
+```bash
+npm run dev      # development with Turbopack
+npm run build    # production build (standalone)
+npm run start    # serve production build
+npm run lint     # ESLint
 ```
 
 ---
 
-## Routes
+## Roadmap
 
-| Route | Page |
-|---|---|
-| `/` | Dashboard |
-| `/alunos` | Students list |
-| `/alunos/[id]` | Student profile |
-| `/exercicios` | Exercise library |
-| `/treinos` | Workout builder |
-
----
-
-## UI Design
-
-**Color palette**
-
-| Role | Color |
-|---|---|
-| Primary action | Emerald (`emerald-600`) |
-| Student accents | Indigo (`indigo-600`) |
-| Warning / highlight | Amber (`amber-*`) |
-| Neutral base | Zinc (`zinc-50` → `zinc-950`) |
-
-**Layout**
-
-- Desktop: fixed sidebar (left) + main content area
-- Mobile: top header with horizontal navigation links
-- Breakpoint: `lg` (1024 px)
-
----
-
-## Seed Data
-
-The app ships with sample data so the UI is not empty on first load:
-
-**Students**
-- Ana Martins — 28 years old, goal: "Hipertrofia", 1 saved workout
-- Bruno Lima — 35 years old, goal: "Emagrecimento"
-
-**Exercises**
-- Agachamento (Quadríceps)
-- Supino (Peitoral)
-- Remada (Costas)
-- Prancha (Core)
-
----
-
-## Limitations (MVP Scope)
-
-- Data is stored per-browser and per-device — no sync between devices
-- No user authentication or multi-trainer support
-- Clearing browser data deletes all records
-- No export or backup functionality
-- No dark mode
-
----
-
-## Roadmap (Suggested Next Steps)
-
-- [ ] Backend API + database (e.g., Supabase) for multi-device persistence
-- [ ] Authentication (trainer login)
-- [ ] PDF export of student workout cards
-- [ ] Progress charts for student evolution notes
-- [ ] Exercise photos or video links
-- [ ] Mobile-first PWA with offline support
+- [ ] Email confirmation + password reset
+- [ ] Multi-trainer organizations (Studio plan)
+- [ ] Stripe billing
+- [ ] PDF export of workout cards
+- [ ] Evolution charts (weight, body fat, performance)
+- [ ] Mobile app (React Native sharing the same API)
+- [ ] Two-factor authentication
