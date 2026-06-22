@@ -4,9 +4,14 @@ const PROTECTED_PREFIXES = ['/dashboard', '/alunos', '/exercicios', '/treinos']
 const AUTH_ONLY_PREFIXES = ['/login', '/register']
 const ACCESS_COOKIE = 'fitpro_access'
 
+const STUDENT_PROTECTED_PREFIXES = ['/aluno/blog']
+const STUDENT_AUTH_ONLY_PREFIXES = ['/aluno/login']
+const STUDENT_ACCESS_COOKIE = 'fitpro_student_access'
+
 export function middleware(req) {
   const { pathname } = req.nextUrl
   const hasSession = Boolean(req.cookies.get(ACCESS_COOKIE)?.value)
+  const hasStudentSession = Boolean(req.cookies.get(STUDENT_ACCESS_COOKIE)?.value)
 
   // Redirect unauthenticated users away from protected pages
   if (PROTECTED_PREFIXES.some(p => pathname.startsWith(p)) && !hasSession) {
@@ -20,6 +25,19 @@ export function middleware(req) {
   if (AUTH_ONLY_PREFIXES.includes(pathname) && hasSession) {
     const url = req.nextUrl.clone()
     url.pathname = '/dashboard'
+    return withSecurityHeaders(NextResponse.redirect(url))
+  }
+
+  // Same as above, for the student blog
+  if (STUDENT_PROTECTED_PREFIXES.some(p => pathname.startsWith(p)) && !hasStudentSession) {
+    const url = req.nextUrl.clone()
+    url.pathname = '/aluno/login'
+    return withSecurityHeaders(NextResponse.redirect(url))
+  }
+
+  if (STUDENT_AUTH_ONLY_PREFIXES.includes(pathname) && hasStudentSession) {
+    const url = req.nextUrl.clone()
+    url.pathname = '/aluno/blog'
     return withSecurityHeaders(NextResponse.redirect(url))
   }
 
@@ -55,6 +73,6 @@ function withSecurityHeaders(res) {
 export const config = {
   matcher: [
     // Everything except static assets and Next.js internals
-    '/((?!_next/static|_next/image|favicon.ico|api/auth/refresh).*)',
+    '/((?!_next/static|_next/image|favicon.ico|api/auth/refresh|api/student-auth/refresh).*)',
   ],
 }

@@ -9,7 +9,8 @@ Built with **Next.js + PostgreSQL + JWT auth**, deployable via **Docker** or **K
 ## Highlights
 
 - **Multi-tenant SaaS** — each trainer has their own isolated data
-- **JWT auth** — short-lived access tokens, rotating refresh tokens, HTTP-only cookies
+- **Student blog** — students log in separately and post exercise photos to a per-trainer feed
+- **JWT auth** — short-lived access tokens, rotating refresh tokens, HTTP-only cookies (separate sessions for trainers and students)
 - **bcrypt** password hashing (cost 12)
 - **Parameterized SQL** end-to-end — SQL-injection-safe by design
 - **Defense-in-depth** — CSP, HSTS, X-Frame-Options, rate limiting, input validation
@@ -47,7 +48,8 @@ Built with **Next.js + PostgreSQL + JWT auth**, deployable via **Docker** or **K
         │  │ middleware.js        │  │  ← route guard + security headers
         │  │  (/(marketing) → ok) │  │
         │  │  (/(auth) → ok)      │  │
-        │  │  (/(app)/* → JWT)    │  │
+        │  │  (/(app)/* → JWT)    │  │  ← trainer session
+        │  │  (/aluno/blog → JWT) │  │  ← separate student session
         │  └──────────┬───────────┘  │
         │             │              │
         │     ┌───────▼─────────┐    │
@@ -56,6 +58,8 @@ Built with **Next.js + PostgreSQL + JWT auth**, deployable via **Docker** or **K
         │     │  /api/students  │    │
         │     │  /api/exercises │    │
         │     │  /api/workouts  │    │
+        │     │  /api/student-auth/* │ ← student login/refresh/logout
+        │     │  /api/blog/posts │   │ ← student-authored photo posts
         │     └───────┬─────────┘    │
         │             │              │
         │     ┌───────▼─────────┐    │
@@ -69,7 +73,8 @@ Built with **Next.js + PostgreSQL + JWT auth**, deployable via **Docker** or **K
               ┌───────────────┐
               │  PostgreSQL   │  ← users, students, exercises,
               │   (per-tenant │     workouts, workout_items,
-              │   isolation)  │     student_notes, refresh_tokens
+              │   isolation)  │     student_notes, refresh_tokens,
+              │               │     student_posts, student_refresh_tokens
               └───────────────┘
 ```
 
@@ -79,7 +84,8 @@ Built with **Next.js + PostgreSQL + JWT auth**, deployable via **Docker** or **K
 |---|---|---|---|
 | `(marketing)` | `/` | public | Landing page (sales) |
 | `(auth)` | `/login`, `/register` | public | Auth pages |
-| `(app)` | `/dashboard`, `/alunos`, `/exercicios`, `/treinos` | required | Protected dashboard |
+| `(app)` | `/dashboard`, `/alunos`, `/exercicios`, `/treinos` | trainer session | Protected dashboard |
+| `aluno` | `/aluno/login` (public), `/aluno/blog` (required) | student session | Student blog (photos of exercises) |
 | `api/*` | `/api/...` | varies | JSON endpoints |
 
 ### Folder layout
@@ -89,29 +95,36 @@ fitPro/
 ├── app/
 │   ├── (marketing)/             # public landing
 │   ├── (auth)/                  # login / register
-│   ├── (app)/                   # protected dashboard
+│   ├── (app)/                   # protected dashboard (trainer)
 │   │   ├── dashboard/
 │   │   ├── alunos/
 │   │   ├── exercicios/
 │   │   ├── treinos/
 │   │   └── SidebarNav.js
+│   ├── aluno/                   # student blog (separate session)
+│   │   ├── login/
+│   │   ├── blog/{page.js,BlogFeed.js}
+│   │   ├── layout.js
+│   │   └── LogoutButton.js
 │   ├── api/
 │   │   ├── auth/{login,register,logout,refresh,me}/route.js
-│   │   ├── students/route.js + [id]/route.js + [id]/notes/route.js
+│   │   ├── student-auth/{login,refresh,logout}/route.js
+│   │   ├── students/route.js + [id]/route.js + [id]/notes/route.js + [id]/access/route.js
 │   │   ├── exercises/route.js
 │   │   ├── workouts/route.js
+│   │   ├── blog/posts/route.js
 │   │   └── dashboard/route.js
 │   ├── globals.css
 │   └── layout.js
 ├── components/ui/               # Button, Input, Card
 ├── lib/
-│   ├── auth/{password,jwt,session}.js
-│   ├── api/{response,client,rate-limit}.js
-│   ├── repositories/{users,students,exercises,workouts}.js
+│   ├── auth/{password,jwt,session,studentSession}.js
+│   ├── api/{response,client,studentClient,rate-limit}.js
+│   ├── repositories/{users,students,exercises,workouts,posts,studentTokens}.js
 │   ├── validation/schemas.js
 │   └── db.js                    # pg connection pool
 ├── db/
-│   ├── schema.sql               # 7 tables + triggers
+│   ├── schema.sql               # 9 tables + triggers
 │   └── seed.sql
 ├── k8s/                         # namespace, app, db, secrets
 ├── middleware.js                # security headers + route guard
@@ -135,6 +148,7 @@ fitPro/
 | **HTTPS downgrade** | HSTS with preload (production only) |
 | **Brute force** | Per-IP rate limiting on login (10/min) and register (5/min) |
 | **Tenant isolation** | Every repository call carries `owner_id` from the JWT; no cross-tenant reads possible |
+| **Student/trainer separation** | Students authenticate with their own JWTs (`typ: 'student'`), cookies, and refresh-token table — never share a session with the trainer login |
 | **Mass assignment** | Zod schemas explicitly enumerate allowed fields |
 | **Secrets** | `.env.local` git-ignored; `JWT_*` secrets required in production (`throw` on boot if missing) |
 
@@ -220,6 +234,11 @@ The Deployment runs as non-root, drops all capabilities, and includes liveness/r
 | POST | `/api/students/[id]/notes` | ✓ | `{ date, text }` |
 | GET / POST | `/api/exercises` | ✓ | `{ name, muscleGroup, description? }` |
 | POST | `/api/workouts` | ✓ | `{ studentId, name, date?, notes?, items[] }` |
+| PUT | `/api/students/[id]/access` | ✓ (trainer) | `{ email, password }` — grants/resets the student's blog login |
+| POST | `/api/student-auth/login` | — | `{ email, password }` |
+| POST | `/api/student-auth/logout` | — | — |
+| POST | `/api/student-auth/refresh` | student refresh cookie | — |
+| GET / POST | `/api/blog/posts` | ✓ (student) | `{ caption?, photoMime, photoData }` — `photoData` is base64, max ~5MB |
 
 All responses: `{ data: ... }` on success, `{ error: { message, details? } }` on failure.
 

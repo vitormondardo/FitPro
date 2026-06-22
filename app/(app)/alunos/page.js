@@ -10,7 +10,7 @@ import { api } from '@/lib/api/client'
 export default function StudentsPage() {
   const [students, setStudents] = useState([])
   const [open, setOpen] = useState(false)
-  const [form, setForm] = useState({ name: '', age: '', goal: '', phone: '', email: '' })
+  const [form, setForm] = useState({ name: '', age: '', goal: '', phone: '', email: '', password: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -31,7 +31,7 @@ export default function StudentsPage() {
     setLoading(true)
     try {
       await api.post('/api/students', { ...form, age: Number(form.age) })
-      setForm({ name: '', age: '', goal: '', phone: '', email: '' })
+      setForm({ name: '', age: '', goal: '', phone: '', email: '', password: '' })
       setOpen(false)
       await load()
     } catch (err) { setError(err.message) }
@@ -94,6 +94,13 @@ export default function StudentsPage() {
               </div>
               <Input label="E-mail" type="email" value={form.email} onChange={e => set('email', e.target.value)} />
               <Input label="Objetivo" required value={form.goal} onChange={e => set('goal', e.target.value)} />
+              <Input
+                label="Senha de acesso ao blog (opcional)"
+                type="password"
+                placeholder="Deixe em branco para não criar acesso agora"
+                value={form.password}
+                onChange={e => set('password', e.target.value)}
+              />
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button>
                 <Button type="submit" loading={loading}>Salvar</Button>

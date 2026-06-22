@@ -14,13 +14,33 @@ export default function StudentDetailPage() {
   const [error, setError] = useState('')
   const [note, setNote] = useState({ date: new Date().toISOString().slice(0, 10), text: '' })
   const [saving, setSaving] = useState(false)
+  const [access, setAccess] = useState({ email: '', password: '' })
+  const [accessMsg, setAccessMsg] = useState('')
+  const [accessError, setAccessError] = useState('')
+  const [savingAccess, setSavingAccess] = useState(false)
 
   async function load() {
     try {
-      setStudent(await api.get(`/api/students/${id}`))
+      const data = await api.get(`/api/students/${id}`)
+      setStudent(data)
+      setAccess(a => ({ ...a, email: data.email || a.email }))
     } catch (e) { setError(e.message) }
   }
   useEffect(() => { load() }, [id])
+
+  async function grantAccess(e) {
+    e.preventDefault()
+    setAccessError('')
+    setAccessMsg('')
+    setSavingAccess(true)
+    try {
+      await api.put(`/api/students/${id}/access`, access)
+      setAccess(a => ({ ...a, password: '' }))
+      setAccessMsg('Acesso ao blog salvo com sucesso.')
+      await load()
+    } catch (err) { setAccessError(err.message) }
+    finally { setSavingAccess(false) }
+  }
 
   async function addNote(e) {
     e.preventDefault()
@@ -53,6 +73,36 @@ export default function StudentDetailPage() {
           + Novo treino
         </Link>
       </header>
+
+      <Card className="p-6">
+        <h2 className="text-base font-semibold">Acesso ao blog</h2>
+        <p className="mt-1 text-sm text-zinc-600">
+          Defina ou redefina o e-mail e a senha que o aluno usa para entrar em{' '}
+          <span className="font-medium text-zinc-700">/aluno/login</span> e publicar fotos dos exercícios.
+        </p>
+        <form onSubmit={grantAccess} className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Input
+            label="E-mail"
+            type="email"
+            required
+            value={access.email}
+            onChange={e => setAccess(a => ({ ...a, email: e.target.value }))}
+          />
+          <Input
+            label="Nova senha"
+            type="password"
+            required
+            placeholder="Mín. 8 caracteres, com letra maiúscula e número"
+            value={access.password}
+            onChange={e => setAccess(a => ({ ...a, password: e.target.value }))}
+          />
+          <div className="sm:col-span-2 flex items-center gap-3">
+            <Button type="submit" size="sm" loading={savingAccess}>Salvar acesso</Button>
+            {accessMsg && <p className="text-sm text-emerald-700">{accessMsg}</p>}
+            {accessError && <p className="text-sm text-red-600">{accessError}</p>}
+          </div>
+        </form>
+      </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Notes */}

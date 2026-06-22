@@ -46,19 +46,31 @@ CREATE INDEX IF NOT EXISTS idx_refresh_tokens_expires_at  ON refresh_tokens (exp
 --  STUDENTS  (alunos) — owned by a trainer
 -- ─────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS students (
-    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    owner_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    name        VARCHAR(150) NOT NULL,
-    age         SMALLINT     NOT NULL CHECK (age > 0 AND age < 120),
-    goal        TEXT         NOT NULL,
-    phone       VARCHAR(20),
-    email       VARCHAR(254),
-    is_active   BOOLEAN      NOT NULL DEFAULT TRUE,
-    created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-    updated_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner_id      UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name          VARCHAR(150) NOT NULL,
+    age           SMALLINT     NOT NULL CHECK (age > 0 AND age < 120),
+    goal          TEXT         NOT NULL,
+    phone         VARCHAR(20),
+    email         VARCHAR(254),
+    password_hash VARCHAR(255),                                       -- bcrypt; set when trainer grants blog access
+    is_active     BOOLEAN      NOT NULL DEFAULT TRUE,
+    created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    CONSTRAINT students_email_unique UNIQUE (email)
 );
 
 CREATE INDEX IF NOT EXISTS idx_students_owner_id ON students (owner_id);
+
+-- Migration for databases created before blog access existed
+ALTER TABLE students ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255);
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'students_email_unique') THEN
+        ALTER TABLE students ADD CONSTRAINT students_email_unique UNIQUE (email);
+    END IF;
+END $$;
 
 -- ─────────────────────────────────────────────────────────────
 --  EXERCISES — library scoped per trainer
@@ -122,6 +134,40 @@ CREATE TABLE IF NOT EXISTS workout_items (
 
 CREATE INDEX IF NOT EXISTS idx_workout_items_workout_id  ON workout_items (workout_id);
 CREATE INDEX IF NOT EXISTS idx_workout_items_exercise_id ON workout_items (exercise_id);
+
+-- ─────────────────────────────────────────────────────────────
+--  STUDENT REFRESH TOKENS  (JWT rotation + revocation for student sessions)
+-- ─────────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS student_refresh_tokens (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    student_id   UUID NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    token_hash   VARCHAR(255) NOT NULL UNIQUE,
+    user_agent   TEXT,
+    ip_address   INET,
+    expires_at   TIMESTAMPTZ NOT NULL,
+    revoked_at   TIMESTAMPTZ,
+    replaced_by  UUID REFERENCES student_refresh_tokens(id),
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_student_refresh_tokens_student_id ON student_refresh_tokens (student_id);
+CREATE INDEX IF NOT EXISTS idx_student_refresh_tokens_expires_at ON student_refresh_tokens (expires_at);
+
+-- ─────────────────────────────────────────────────────────────
+--  STUDENT POSTS  (blog — alunos publicam fotos dos exercícios)
+-- ─────────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS student_posts (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner_id    UUID NOT NULL REFERENCES users(id)    ON DELETE CASCADE,
+    student_id  UUID NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    caption     TEXT,
+    photo_data  TEXT         NOT NULL,                 -- base64-encoded image
+    photo_mime  VARCHAR(50)  NOT NULL,
+    created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_student_posts_owner_id   ON student_posts (owner_id);
+CREATE INDEX IF NOT EXISTS idx_student_posts_student_id ON student_posts (student_id);
 
 -- ─────────────────────────────────────────────────────────────
 --  TRIGGER — auto-update updated_at
