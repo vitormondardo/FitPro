@@ -205,9 +205,52 @@ export default function LandingPage() {
           </Link>
         </div>
       </section>
+
+      {/* CONTATO */}
+      <section className="px-6 pb-20">
+        <div className="mx-auto max-w-5xl rounded-2xl border border-zinc-200 bg-zinc-50 p-10">
+          <h2 className="text-center text-2xl font-bold tracking-tight text-zinc-900">Contato</h2>
+          <div className="mt-8 grid gap-8 sm:grid-cols-4">
+            {CONTACTS.map(c => (
+              <div key={c.label} className="flex flex-col items-center text-center">
+                <div className="grid h-11 w-11 place-items-center rounded-lg bg-emerald-50 text-emerald-600">
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={c.icon} />
+                  </svg>
+                </div>
+                <p className="mt-3 text-sm font-semibold text-zinc-900">{c.label}</p>
+                <p className="mt-1 text-sm text-zinc-600">{c.value}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
     </>
   )
 }
+
+const CONTACTS = [
+  {
+    label: 'WhatsApp',
+    value: '(11) 91234-5678',
+    icon: 'M3 21l1.65-4.95A8.5 8.5 0 113 21zM8.5 9.5c0 3.5 3 6.5 6.5 6.5 1.5 0 2-1.5 1.5-2.5l-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2c-1-.5-2.5 0-2.5 1.5z',
+  },
+  {
+    label: 'E-mail',
+    value: 'contato@fitpro.app',
+    icon: 'M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z',
+  },
+  {
+    label: 'Atendimento',
+    value: 'Seg a Sex · 9h às 18h',
+    icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z',
+  },
+  {
+    label: 'Instagram',
+    value: '@fitpro.app',
+    icon: 'M7 3h10a4 4 0 014 4v10a4 4 0 01-4 4H7a4 4 0 01-4-4V7a4 4 0 014-4zm5 5a4 4 0 100 8 4 4 0 000-8zm5-1.5h.01',
+  },
+]
 
 const FEATURES = [
   {
