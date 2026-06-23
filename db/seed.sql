@@ -24,7 +24,9 @@ INSERT INTO exercises (owner_id, name, muscle_group) VALUES
 ON CONFLICT (owner_id, name) DO NOTHING;
 
 -- Students for demo user
-INSERT INTO students (owner_id, name, age, goal) VALUES
-    ('11111111-1111-1111-1111-111111111111', 'Ana Martins', 28, 'Hipertrofia'),
-    ('11111111-1111-1111-1111-111111111111', 'Bruno Lima',  35, 'Emagrecimento')
+-- Login: ana.martins@fitpro.app / bruno.lima@fitpro.app — password: Aluno@123
+-- (hash below is bcrypt of "Aluno@123" with cost 12)
+INSERT INTO students (owner_id, name, age, goal, email, password_hash) VALUES
+    ('11111111-1111-1111-1111-111111111111', 'Ana Martins', 28, 'Hipertrofia',     'ana.martins@fitpro.app', '$2b$12$JHMHDoPkUexBtF5SZTDG2OIA9.ltLWZPB60Xl0opsFGl3KC.KZdBG'),
+    ('11111111-1111-1111-1111-111111111111', 'Bruno Lima',  35, 'Emagrecimento',   'bruno.lima@fitpro.app',  '$2b$12$JHMHDoPkUexBtF5SZTDG2OIA9.ltLWZPB60Xl0opsFGl3KC.KZdBG')
 ON CONFLICT DO NOTHING;

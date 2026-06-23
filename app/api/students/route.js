@@ -13,7 +13,7 @@ export const GET = withErrorHandling(async () => {
 export const POST = withErrorHandling(async (req) => {
   const user = await requireUser()
   const body = studentSchema.parse(await req.json())
-  const passwordHash = body.password ? await hashPassword(body.password) : null
+  const passwordHash = await hashPassword(body.password)
   const student = await createStudent(user.id, { ...body, passwordHash })
   return created(student)
 })

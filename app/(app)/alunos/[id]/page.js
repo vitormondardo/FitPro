@@ -36,7 +36,7 @@ export default function StudentDetailPage() {
     try {
       await api.put(`/api/students/${id}/access`, access)
       setAccess(a => ({ ...a, password: '' }))
-      setAccessMsg('Acesso ao blog salvo com sucesso.')
+      setAccessMsg('Login do aluno atualizado com sucesso.')
       await load()
     } catch (err) { setAccessError(err.message) }
     finally { setSavingAccess(false) }
@@ -75,10 +75,10 @@ export default function StudentDetailPage() {
       </header>
 
       <Card className="p-6">
-        <h2 className="text-base font-semibold">Acesso ao blog</h2>
+        <h2 className="text-base font-semibold">Login do aluno</h2>
         <p className="mt-1 text-sm text-zinc-600">
-          Defina ou redefina o e-mail e a senha que o aluno usa para entrar em{' '}
-          <span className="font-medium text-zinc-700">/aluno/login</span> e publicar fotos dos exercícios.
+          E-mail e senha que o aluno usa para entrar na plataforma em{' '}
+          <span className="font-medium text-zinc-700">/aluno/login</span>. Use o formulário abaixo para redefinir.
         </p>
         <form onSubmit={grantAccess} className="mt-4 grid gap-3 sm:grid-cols-2">
           <Input
@@ -97,7 +97,7 @@ export default function StudentDetailPage() {
             onChange={e => setAccess(a => ({ ...a, password: e.target.value }))}
           />
           <div className="sm:col-span-2 flex items-center gap-3">
-            <Button type="submit" size="sm" loading={savingAccess}>Salvar acesso</Button>
+            <Button type="submit" size="sm" loading={savingAccess}>Salvar login</Button>
             {accessMsg && <p className="text-sm text-emerald-700">{accessMsg}</p>}
             {accessError && <p className="text-sm text-red-600">{accessError}</p>}
           </div>

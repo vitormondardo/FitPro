@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS students (
     goal          TEXT         NOT NULL,
     phone         VARCHAR(20),
     email         VARCHAR(254),
-    password_hash VARCHAR(255),                                       -- bcrypt; set when trainer grants blog access
+    password_hash VARCHAR(255),                                       -- bcrypt; every student has login credentials, set by the trainer
     is_active     BOOLEAN      NOT NULL DEFAULT TRUE,
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),

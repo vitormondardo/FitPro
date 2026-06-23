@@ -174,7 +174,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 
 - Right-click *Databases* → *Create* → name it `fitpro`
 - Open Query Tool, paste `db/schema.sql`, run
-- (optional) paste `db/seed.sql` to load demo user (`demo@fitpro.app` / `Demo@1234`)
+- (optional) paste `db/seed.sql` to load demo user (`demo@fitpro.app` / `Demo@1234`) and two demo students with blog login (`ana.martins@fitpro.app` / `bruno.lima@fitpro.app`, password `Aluno@123`)
 
 ### 4. Run
 
@@ -229,12 +229,12 @@ The Deployment runs as non-root, drops all capabilities, and includes liveness/r
 | POST | `/api/auth/refresh` | refresh cookie | — |
 | GET  | `/api/auth/me` | ✓ | — |
 | GET  | `/api/dashboard` | ✓ | — |
-| GET / POST | `/api/students` | ✓ | `{ name, age, goal, phone?, email? }` |
+| GET / POST | `/api/students` | ✓ | `{ name, age, goal, phone?, email, password }` — `email`/`password` are the student's own login |
 | GET / DELETE | `/api/students/[id]` | ✓ | — |
 | POST | `/api/students/[id]/notes` | ✓ | `{ date, text }` |
 | GET / POST | `/api/exercises` | ✓ | `{ name, muscleGroup, description? }` |
 | POST | `/api/workouts` | ✓ | `{ studentId, name, date?, notes?, items[] }` |
-| PUT | `/api/students/[id]/access` | ✓ (trainer) | `{ email, password }` — grants/resets the student's blog login |
+| PUT | `/api/students/[id]/access` | ✓ (trainer) | `{ email, password }` — resets the student's login credentials |
 | POST | `/api/student-auth/login` | — | `{ email, password }` |
 | POST | `/api/student-auth/logout` | — | — |
 | POST | `/api/student-auth/refresh` | student refresh cookie | — |

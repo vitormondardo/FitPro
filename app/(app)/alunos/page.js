@@ -86,18 +86,22 @@ export default function StudentsPage() {
               <h2 className="text-lg font-semibold">Novo aluno</h2>
               <button onClick={() => setOpen(false)} className="text-zinc-500 hover:text-zinc-700">✕</button>
             </div>
+            <p className="mt-1 text-sm text-zinc-600">
+              O e-mail e a senha são o login do aluno na plataforma.
+            </p>
             <form onSubmit={onSubmit} className="mt-4 space-y-4">
               <Input label="Nome" required value={form.name} onChange={e => set('name', e.target.value)} />
               <div className="grid grid-cols-2 gap-3">
                 <Input label="Idade" type="number" min="1" max="119" required value={form.age} onChange={e => set('age', e.target.value)} />
                 <Input label="Telefone" value={form.phone} onChange={e => set('phone', e.target.value)} />
               </div>
-              <Input label="E-mail" type="email" value={form.email} onChange={e => set('email', e.target.value)} />
+              <Input label="E-mail" type="email" required value={form.email} onChange={e => set('email', e.target.value)} />
               <Input label="Objetivo" required value={form.goal} onChange={e => set('goal', e.target.value)} />
               <Input
-                label="Senha de acesso ao blog (opcional)"
+                label="Senha de acesso"
                 type="password"
-                placeholder="Deixe em branco para não criar acesso agora"
+                required
+                placeholder="Mín. 8 caracteres, com letra maiúscula e número"
                 value={form.password}
                 onChange={e => set('password', e.target.value)}
               />

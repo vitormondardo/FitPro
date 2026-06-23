@@ -73,7 +73,7 @@ users ─── owns ─── students ─── workouts ─── workout_ite
 refresh_tokens (FK users)
 ```
 
-All non-`users` tables carry `owner_id` for tenant isolation. `students.password_hash` / `students.email` (unique) are optional — set by the trainer via `PUT /api/students/[id]/access` to grant blog login.
+All non-`users` tables carry `owner_id` for tenant isolation. Every student gets a login (`email` unique + `password_hash`) set by the trainer at creation (`POST /api/students`, both required); the trainer can reset either later via `PUT /api/students/[id]/access`. These columns stay nullable at the DB level for backward compatibility with rows inserted outside the app (e.g. `db/seed.sql`), but the app always sets them going forward.
 
 ## Auth Flow
 
@@ -84,7 +84,7 @@ All non-`users` tables carry `owner_id` for tenant isolation. `students.password
 4. Logout → revoke refresh token in DB + clear cookies
 5. Refresh reuse (token already revoked) → revoke ALL user tokens (theft detection)
 
-**Student (blog):** identical flow, fully separate — own cookies (`fitpro_student_access`/`fitpro_student_refresh`), own JWTs (payload carries `typ: 'student'` + `ownerId`), own refresh-token table (`student_refresh_tokens`), own routes (`/api/student-auth/*`). A student only has login credentials if a trainer has granted them via the "Acesso ao blog" card on `/alunos/[id]`. The blog feed (`/api/blog/posts`) is scoped to `student.ownerId`, so each trainer's students only see their own trainer's mural.
+**Student:** identical flow, fully separate — own cookies (`fitpro_student_access`/`fitpro_student_refresh`), own JWTs (payload carries `typ: 'student'` + `ownerId`), own refresh-token table (`student_refresh_tokens`), own routes (`/api/student-auth/*`). Every student gets login credentials when created (mandatory `email` + `password` in the create-student form); the trainer can reset them later via the "Login do aluno" card on `/alunos/[id]`. Today the only resource behind that login is the blog feed (`/api/blog/posts`, scoped to `student.ownerId` so each trainer's students only see their own trainer's mural) — but the login itself is a general platform credential, not blog-specific, so future student-facing pages reuse the same session.
 
 ## Security Conventions
 
